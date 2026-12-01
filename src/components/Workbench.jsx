@@ -94,10 +94,12 @@ export default function Workbench({
             {loggedIn && name ? `工作台 / ${name}` : '工作台'}
           </span>
         </div>
-        <button className="btn-primary wb-new" onClick={primary}>
-          <IconPlus size={15} />
-          <span>新建项目</span>
-        </button>
+        {loggedIn && projects.length > 0 && (
+          <button className="btn-primary wb-new" onClick={primary}>
+            <IconPlus size={15} />
+            <span>新建项目</span>
+          </button>
+        )}
       </header>
 
       {!loggedIn ? (
