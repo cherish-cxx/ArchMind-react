@@ -59,10 +59,13 @@ export default function App() {
   // 侧栏：收起后不在布局里占宽度，悬停最左侧临时浮出
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try {
-      return localStorage.getItem('archmind:sidebar-collapsed') === '1'
+      const saved = localStorage.getItem('archmind:sidebar-collapsed')
+      if (saved === '1') return true
+      if (saved === '0') return false
     } catch {
-      return false
+      // ignore
     }
+    return typeof window !== 'undefined' && window.innerWidth < 900
   })
   const [sidebarHover, setSidebarHover] = useState(false)
   const sidebarHideTimer = useRef(null)
@@ -211,7 +214,11 @@ export default function App() {
 
   // 窗口变窄时收起面板：面板现在是全页面常驻，不收起会把主内容挤到 0 宽
   useEffect(() => {
+    let wasNarrow = window.innerWidth < 900
     const onResize = () => {
+      const narrow = window.innerWidth < 900
+      if (narrow && !wasNarrow) setSidebarCollapsed(true)
+      wasNarrow = narrow
       if (window.innerWidth < 1100) setPanelCollapsed(true)
     }
     window.addEventListener('resize', onResize)

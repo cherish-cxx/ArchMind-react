@@ -100,7 +100,7 @@ button {
 
 ul { list-style: none; }
 
-.app { display: flex; height: 100vh; overflow: hidden; background: var(--paper); }
+.app { display: flex; height: 100vh; height: 100dvh; overflow: hidden; background: var(--paper); }
 
 
 /* ========== 通用控件 ========== */
@@ -175,7 +175,7 @@ ul { list-style: none; }
 /* 收起后脱离布局；悬停最左侧时浮在内容上方 */
 .sidebar.is-collapsed {
   position: fixed;
-  top: 0; left: 0; height: 100vh;
+  top: 0; left: 0; height: 100vh; height: 100dvh;
   z-index: 95;
   transform: translateX(-100%);
   box-shadow: none;
