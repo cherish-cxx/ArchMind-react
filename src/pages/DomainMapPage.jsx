@@ -38,7 +38,7 @@ const emptyCopy = (status) => {
     default:
       return {
         title: '这次分析没有产出领域结构',
-        text: 'R8 之前的分析结果不含业务领域，重新分析后即可查看。',
+        text: '这次分析没有识别到业务领域；如果项目刚升级分析版本，重新分析即可生成。',
         action: 'analyze'
       }
   }

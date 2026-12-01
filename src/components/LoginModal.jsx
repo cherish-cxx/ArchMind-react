@@ -233,7 +233,7 @@ export default function LoginModal({ open, onClose, onLogin }) {
 
         {mode === 'login' && (
           <p className="modal-hint">
-            使用你在当前后端注册的账号登录；没有账号请先点「注册」。
+            使用你的 ArchMind 账号登录；还没有账号？点「注册」创建。
           </p>
         )}
       </form>

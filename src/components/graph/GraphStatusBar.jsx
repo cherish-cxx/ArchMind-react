@@ -19,22 +19,22 @@ export default function GraphStatusBar({
       <span className="gs-anchor">
         {focusLabel ? (
           <>
-            锚点：<b>{focusLabel}</b>
+            当前类：<b>{focusLabel}</b>
           </>
         ) : (
-          '未选择锚点 · 先点一个类'
+          '未选择类 · 先点一个类'
         )}
       </span>
 
       <span className="gs-counts">
-        节点 {nodes} · 关系 {edges} · 断点 {gaps}
+        类 {nodes} · 关系 {edges} · 未解析 {gaps}
         {hiddenCount > 0 ? ` · 折叠 ${hiddenCount}` : ''}
       </span>
 
       <span className="gs-right">
         {(truncated || gaps > 0) && (
           <span className="gs-warn">
-            {truncated ? '本轮图被截断，不是全部' : '存在未解析断点'}
+            {truncated ? '本轮只显示部分节点' : '部分关系未能解析'}
           </span>
         )}
         {nodes > 0 && canRelayout && (

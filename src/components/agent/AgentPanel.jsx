@@ -43,7 +43,7 @@ function CitationChip({ uid, kind, onCitation }) {
       title={uid}
       onClick={() => onCitation?.(uid)}
     >
-      <span className="citation-kind">{kind === 'METHOD' ? 'M' : 'C'}</span>
+      <span className="citation-kind">{kind === 'METHOD' ? '方法' : '类'}</span>
       {shortUid(uid)}
     </button>
   )
@@ -344,9 +344,9 @@ export default function AgentPanel({
       <div className="ai-input">
         {focusLabel && (
           <div className="anchor-chip">
-            <span className="anchor-label">锚点</span>
+            <span className="anchor-label">当前类</span>
             <span className="anchor-name" title={focusLabel}>{focusLabel}</span>
-            <button className="anchor-clear" onClick={onClearFocus} title="清除锚点">×</button>
+            <button className="anchor-clear" onClick={onClearFocus} title="清除选中">×</button>
           </div>
         )}
         {methodFocus && (
