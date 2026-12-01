@@ -17,6 +17,7 @@ import {
 } from './api/project'
 import { useSession, setLogin as storeSetLogin, clearSession } from './auth/sessionStore'
 import { readNav, writeNav } from './state/navStore'
+import { pageTitle } from './pageTitle'
 import useTaskPolling from './hooks/useTaskPolling'
 import { useAgentChat } from './hooks/useAgentChat'
 import {
@@ -122,6 +123,11 @@ export default function App() {
   const analyzeSeq = useRef(0) // 使切换项目/退出后在途的分析请求作废
   const currentProjectRef = useRef(null)
   useEffect(() => { currentProjectRef.current = currentProject }, [currentProject])
+
+  // 浏览器标签页跟随当前页面，避免所有路由都显示「记忆地图」
+  useEffect(() => {
+    document.title = pageTitle(page, currentProject?.name)
+  }, [page, currentProject])
 
   // 分析任务轮询：必须在使用它的 effect/callback 之前初始化（避免 TDZ）
   const {
