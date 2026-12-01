@@ -296,7 +296,7 @@ export default function DomainMapPage({
     ? null
     : (business.find((a) => a.uid === level.area.uid) || level.area)
 
-  const crumbs = (
+  const crumbs = stack.length > 1 ? (
     <div className="dmap-crumbs">
       {stack.length > 1 && (
         <button type="button" className="dmap-back" onClick={back}>
@@ -317,7 +317,7 @@ export default function DomainMapPage({
         </Fragment>
       ))}
     </div>
-  )
+  ) : null
 
   const projectOptions = projects.map((p) => (
     <option key={p.id} value={String(p.id)}>{p.name}</option>
@@ -401,11 +401,8 @@ export default function DomainMapPage({
             <h1>领域地图</h1>
             <p className="dmap-sub">
               <span className="dmap-lead">{currentProject?.name}</span>
-              <span className="dmap-sep" />
               <span>{count.areas} 个业务领域</span>
-              <span className="dmap-sep" />
               <span>{count.capabilities} 个能力</span>
-              <span className="dmap-sep" />
               <span>{count.classes} 个类</span>
             </p>
           </div>

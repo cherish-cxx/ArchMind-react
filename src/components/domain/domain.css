@@ -62,14 +62,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 9px;
+  row-gap: 4px;
   margin: 0;
   font-size: 12.5px;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 .dmap-sub .dmap-lead { color: var(--ink-2); }
-.dmap-sep { width: 1px; height: 10px; background: var(--rule); display: inline-block; }
+.dmap-sub > span + span { margin-left: 10px; padding-left: 10px; border-left: 1px solid var(--rule); }
 .dmap-desc {
   margin: 9px 0 0;
   max-width: 68ch;
