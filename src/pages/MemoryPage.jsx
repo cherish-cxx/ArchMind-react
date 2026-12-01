@@ -868,6 +868,7 @@ export default function MemoryPage({
   }, [projectId, activeCid])
 
   // citation 可能是方法级，图节点是类级：落到 owner 类上再聚焦。
+  // 所有路径都返回 true：记忆地图接住了引用，App 不必再跳页。
   const handleCitation = useCallback((uid) => {
     const owner = ownerUid(uid)
     const current = getPagesState()
@@ -875,10 +876,11 @@ export default function MemoryPage({
     if (page?.kind === 'focus') {
       if (isDirectNeighbor(page.centerUid, owner)) setPageSelected(page.id, owner)
       else openFocusTab(owner)
-      return
+      return true
     }
     const clazz = classes.find((c) => c.qualifiedName === owner)
     selectClass(clazz || { qualifiedName: owner, simpleName: simpleName(owner) })
+    return true
   }, [classes, selectClass, openFocusTab])
 
   // 画布是图 patch 的唯一落点：挂载时接管，离开时交还。

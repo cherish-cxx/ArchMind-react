@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import {
   architectureLayers as fetchArchitectureLayers,
   capability as fetchCapability,
+  capabilityMembers,
   domainMap as fetchDomainMap
 } from '../api/domain'
 import DomainMap from '../components/domain/DomainMap'
@@ -10,6 +11,15 @@ import ChainGraph from '../components/domain/ChainGraph'
 import ArchitectureLayers from '../components/architecture/ArchitectureLayers'
 import ProjectRail from '../components/ProjectRail'
 import { capabilityLabel, parseCapability, splitAreas, totals } from '../utils/domain'
+import {
+  buildCapabilityIndex,
+  capabilityQuestion,
+  domainQuestion,
+  planDomainCommands,
+  resolveClassTarget
+} from '../utils/domainNav'
+import { getConversationState } from '../state/conversationStore'
+import { registerFocusHandler, registerGraphHandler } from '../state/agentBridge'
 import { stageLabel } from '../statusMeta'
 import { IconArrowLeft, IconMap, IconRefresh, IconUpload } from '../icons'
 import '../components/domain/domain.css'
@@ -52,7 +62,9 @@ export default function DomainMapPage({
   onOpenLogin,
   onGoProjects,
   onOpenCode,
-  onOpenPage
+  onOpenPage,
+  onAsk,
+  asking = false
 }) {
   const projectId = currentProject?.id || null
   const scrollRef = useRef(null)
@@ -64,12 +76,41 @@ export default function DomainMapPage({
   const [detail, setDetail] = useState({ status: 'idle', data: null, error: '' })
   const [viewMode, setViewMode] = useState('map')
   const [layerData, setLayerData] = useState({ status: 'idle', data: null, error: '' })
+  // 回答/引用定位到的成员类；Task 5 由 ChainGraph 消费高亮
+  const [focusMemberUid, setFocusMemberUid] = useState(null)
 
   const mapSeq = useRef(0)
   const detailSeq = useRef(0)
   const layerSeq = useRef(0)
+  const memberSeq = useRef(0)
   const cacheRef = useRef(new Map())
+  // 类 → 领域/能力索引：回答命令与引用点击都靠它反查，不参与渲染
+  const classIndexRef = useRef(new Map())
+  const areasRef = useRef([])
   const prevAnalyzing = useRef(analyzing)
+
+  // 索引从接口拿到的是原始 areas 引用；回答定位必须与当前渲染的领域对齐
+  useEffect(() => {
+    areasRef.current = areas || []
+  }, [areas])
+
+  const loadMembers = useCallback(async (pid) => {
+    const seq = ++memberSeq.current
+    if (!pid) {
+      classIndexRef.current = new Map()
+      return
+    }
+    try {
+      const data = await capabilityMembers(pid)
+      if (seq !== memberSeq.current) return
+      classIndexRef.current = buildCapabilityIndex(data || [])
+    } catch (err) {
+      if (seq !== memberSeq.current) return
+      // 映射失败只影响回答定位，领域地图本身照常可用
+      classIndexRef.current = new Map()
+      console.warn('类→能力映射读取失败', err)
+    }
+  }, [])
 
   const loadMap = useCallback(async (pid) => {
     const seq = ++mapSeq.current
@@ -123,20 +164,26 @@ export default function DomainMapPage({
     }
   }, [projectId])
 
-  // 切项目 / 登录态变化：回到一级，清空缓存与链路
+  // 切项目 / 登录态变化：回到一级，清空缓存、链路与类索引
   useEffect(() => {
     mapSeq.current++
     detailSeq.current++
     layerSeq.current++
+    memberSeq.current++
     cacheRef.current.clear()
+    classIndexRef.current = new Map()
+    setFocusMemberUid(null)
     setStack([BASE_CRUMB])
     setDetail({ status: 'idle', data: null, error: '' })
     setAreas(null)
     setLoadError('')
     setViewMode('map')
     setLayerData({ status: 'idle', data: null, error: '' })
-    if (loggedIn && projectId) loadMap(projectId)
-  }, [loggedIn, projectId, loadMap])
+    if (loggedIn && projectId) {
+      loadMap(projectId)
+      loadMembers(projectId)
+    }
+  }, [loggedIn, projectId, loadMap, loadMembers])
 
   // 分层视图按需取数：只在切到分层且已有项目时请求
   useEffect(() => {
@@ -151,10 +198,12 @@ export default function DomainMapPage({
       cacheRef.current.clear()
       setDetail({ status: 'idle', data: null, error: '' })
       loadMap(projectId)
+      // 重新分析后成员关系可能变化，类索引同步刷新
+      loadMembers(projectId)
       // 停在分层视图时，分析结束同样要刷新六层数据
       if (viewMode === 'layers') loadLayers(projectId)
     }
-  }, [analyzing, loggedIn, projectId, viewMode, loadMap, loadLayers])
+  }, [analyzing, loggedIn, projectId, viewMode, loadMap, loadLayers, loadMembers])
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0, behavior: 'auto' })
@@ -171,10 +220,12 @@ export default function DomainMapPage({
   const openArea = useCallback((area) => {
     // 进入领域始终看业务视角，分层只在项目一级展示
     setViewMode('map')
+    setFocusMemberUid(null)
     setStack([BASE_CRUMB, { type: 'caps', area, label: area.name }])
   }, [])
 
   const openCapability = useCallback((area, cap) => {
+    setFocusMemberUid(null)
     setStack([BASE_CRUMB, { type: 'caps', area, label: area.name },
       { type: 'chain', area, cap, label: capabilityLabel(cap) }])
     loadDetail(cap)
@@ -187,7 +238,56 @@ export default function DomainMapPage({
     setStack((s) => [...s, { type: 'caps', area: target, label: target.name }])
   }, [areas])
 
-  const back = () => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s))
+  const back = () => {
+    setFocusMemberUid(null)
+    setStack((s) => (s.length > 1 ? s.slice(0, -1) : s))
+  }
+
+  // 回答/引用定位：直接打开「领域 → 能力」规范栈，并记下被引用的成员类。
+  // 栈不从当前层级派生 —— 否则从别的领域点进来会带上无关的面包屑。
+  const openCapabilityAt = useCallback((target, classUid) => {
+    setStack([BASE_CRUMB,
+      { type: 'caps', area: target.area, label: target.area.name },
+      { type: 'chain', area: target.area, cap: target.cap, label: capabilityLabel(target.cap) }])
+    loadDetail(target.cap)
+    setFocusMemberUid(classUid)
+    setViewMode('map')
+  }, [loadDetail])
+
+  // 领域页接管回答：命令能解析成能力就切层；一条都解析不了就交还桥接层，
+  // 由记忆地图延后处理，保证「无能力类」仍能回退到原路径。
+  const applyDomainResponse = useCallback((response) => {
+    const plan = planDomainCommands(
+      response?.uiCommands || [], classIndexRef.current, areasRef.current,
+      getConversationState().localRev
+    )
+    if (plan.clear) {
+      setStack([BASE_CRUMB])
+      setFocusMemberUid(null)
+    }
+    const last = plan.targets[plan.targets.length - 1]
+    if (last) openCapabilityAt(last, last.classUid)
+    return plan.clear || plan.targets.length > 0
+  }, [openCapabilityAt])
+
+  // 引用点击：能反查领域/能力就就地定位；索引或领域还没就绪时返回 false，
+  // 让 App 回退到记忆地图，并把焦点留给它。
+  const handleDomainFocus = useCallback((uid) => {
+    const target = resolveClassTarget(classIndexRef.current, areasRef.current, uid)
+    if (!target) return false
+    openCapabilityAt(target, uid)
+    return true
+  }, [openCapabilityAt])
+
+  useEffect(() => {
+    registerGraphHandler(applyDomainResponse)
+    return () => registerGraphHandler(null)
+  }, [applyDomainResponse])
+
+  useEffect(() => {
+    registerFocusHandler(handleDomainFocus)
+    return () => registerFocusHandler(null)
+  }, [handleDomainFocus])
 
   const level = stack[stack.length - 1]
   const { business, infrastructure } = splitAreas(areas || [])
@@ -390,6 +490,14 @@ export default function DomainMapPage({
             </p>
             {area?.description && <p className="dmap-desc">{area.description}</p>}
           </div>
+          <button
+            type="button"
+            className="btn-ghost dmap-ask"
+            disabled={asking}
+            onClick={() => onAsk?.(domainQuestion(area))}
+          >
+            问这个领域
+          </button>
         </header>
         <CapabilityGrid area={area} onOpen={(cap) => openCapability(area, cap)} />
       </>
@@ -425,6 +533,14 @@ export default function DomainMapPage({
             </p>
             {description && <p className="dmap-desc">{description}</p>}
           </div>
+          <button
+            type="button"
+            className="btn-ghost dmap-ask"
+            disabled={asking}
+            onClick={() => onAsk?.(capabilityQuestion(cap))}
+          >
+            问这个能力
+          </button>
         </header>
 
         {detail.status === 'loading' && <p className="dmap-loading">正在读取链路…</p>}
@@ -442,6 +558,7 @@ export default function DomainMapPage({
             members={data.members || []}
             edges={data.edges || []}
             areaCalls={data.areaCalls || []}
+            focusUid={focusMemberUid}
             onOpenCode={onOpenCode}
             onOpenArea={openAreaByUid}
           />

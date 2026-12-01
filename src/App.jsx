@@ -174,11 +174,18 @@ export default function App() {
     if (projectId) saveLastConversationId(projectId, null)
   }, [agent.startNew])
 
-  // 引用跳转：在地图上就地定位，在别的页面先去地图，再由画布消费 uid
+  // 引用跳转：页面处理器接住了就地定位；没接住（返回 false）才去记忆地图
   const handleCitation = useCallback((uid) => {
-    requestFocus(ownerUid(uid))
-    setPage((cur) => (cur === 'memory' ? cur : 'memory'))
+    const handled = requestFocus(ownerUid(uid))
+    if (handled !== true) setPage((cur) => (cur === 'memory' ? cur : 'memory'))
   }, [])
+
+  // 领域页「问这个领域/能力」：展开常驻面板，用同一轮会话发问
+  const askFromDomain = useCallback((text) => {
+    if (!text) return
+    setPanelCollapsed(false)
+    agent.send(text)
+  }, [agent.send])
 
   const handleClearFocus = useCallback(() => {
     const pages = getPagesState()
@@ -764,6 +771,8 @@ export default function App() {
               onGoProjects={() => setPage('projects')}
               onOpenCode={handleOpenCode}
               onOpenPage={setPage}
+              onAsk={askFromDomain}
+              asking={agent.conversation.pending}
             />
           ) : page === 'projects' ? (
             <ProjectList
