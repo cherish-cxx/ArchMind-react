@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import ClassPicker from './ClassPicker'
 import { IconRefresh, IconUpload, IconFolder } from '../../icons'
+import { stageLabel } from '../../statusMeta'
 
 function GroupByPackage(classes) {
   const map = new Map()
@@ -29,6 +30,8 @@ export default function GraphEmptyState({
   classesLoading,
   classesError,
   analyzing,
+  taskProgress = 0,
+  taskStage = '',
   onAnalyze,
   onUpload,
   onGoProjects,
@@ -79,8 +82,10 @@ export default function GraphEmptyState({
       <div className="graph-empty">
         <div className="ge-card">
           <h2 className="ge-title">正在分析 {currentProject.name}</h2>
-          <p className="ge-sub">分析完成后，类清单与代码关系会出现在这里。</p>
-          <div className="ge-progress"><span /></div>
+          <p className="ge-sub">
+            {stageLabel(taskStage) || '分析进行中'} · {Math.round(taskProgress)}%
+          </p>
+          <div className="ge-progress"><span style={{ width: `${Math.max(taskProgress, 2)}%` }} /></div>
         </div>
       </div>
     )

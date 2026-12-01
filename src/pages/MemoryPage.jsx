@@ -977,6 +977,8 @@ export default function MemoryPage({
               classesLoading={classesLoading}
               classesError={classesError}
               analyzing={analyzing}
+              taskProgress={taskProgress}
+              taskStage={taskStage}
               onAnalyze={onAnalyze}
               onUpload={onUpload}
               onGoProjects={onGoProjects}
