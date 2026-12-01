@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="color-scheme" content="light" />
+<title>ArchMind · 把代码库铺成一张可以提问的地图</title>
+<meta name="description" content="ArchMind 读取 Java 项目源码，生成业务领域、能力与调用关系；从任意一个类出发向 AI 追问，或通过 MCP 把这份理解交给别的 AI。" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --paper: #f4f5f1;
+    --sheet: #fbfbf9;
+    --canvas: #f7f8f4;
+    --ink: #1b211d;
+    --ink-2: #4e5750;
+    --ink-3: #5f6a61;
+    --ink-4: #66716a;
+    --rule: #c9d0c7;
+    --rule-soft: #dde2db;
+    --measure: #2b4c7e;
+    --measure-soft: #e7ecf3;
+    --action: #b6431f;
+    --action-hover: #9c3718;
+    --on-action: #ffffff;
+    --font-sans: "IBM Plex Sans", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+    --sheet-max: 1180px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.62;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  a { color: inherit; text-decoration: none; }
+  code { font-family: var(--font-mono); font-size: 0.86em; }
+  :where(a, button):focus-visible {
+    outline: 2px solid var(--measure);
+    outline-offset: 3px;
+  }
+
+  .sheet {
+    max-width: var(--sheet-max);
+    margin: 0 auto;
+    padding: 0 clamp(20px, 4vw, 48px) 64px;
+  }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 22px 0 20px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .wordmark { display: flex; align-items: baseline; gap: 12px; }
+  .wordmark .name {
+    font-weight: 700;
+    font-size: 1.05rem;
+    letter-spacing: -0.01em;
+  }
+  .wordmark .mark {
+    width: 12px; height: 12px;
+    border: 1.5px solid var(--action);
+    display: inline-block;
+    transform: translateY(1px);
+  }
+  .wordmark .tag {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--ink-3);
+    letter-spacing: 0.03em;
+  }
+  .topnav { display: flex; align-items: center; gap: 22px; }
+  .topnav a { font-size: 0.9rem; color: var(--ink-2); }
+  .topnav a:hover { color: var(--ink); }
+  .topnav .enter {
+    font-size: 0.86rem;
+    color: var(--on-action);
+    background: var(--action);
+    padding: 8px 14px;
+    border-radius: 2px;
+    transition: background 0.15s ease;
+  }
+  .topnav .enter:hover { background: var(--action-hover); }
+
+  /* ---------- hero ---------- */
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+    gap: clamp(28px, 4vw, 56px);
+    align-items: center;
+    padding: clamp(40px, 6vw, 76px) 0 clamp(40px, 5vw, 64px);
+  }
+  .hero-copy { max-width: 30rem; }
+  .hero h1 {
+    font-size: clamp(2rem, 1.1rem + 3.1vw, 3.35rem);
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    font-weight: 700;
+    text-wrap: balance;
+  }
+  .hero .lead {
+    margin-top: 22px;
+    font-size: 1.02rem;
+    line-height: 1.75;
+    color: var(--ink-2);
+    max-width: 34ch;
+  }
+  .cta-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 18px;
+    margin-top: 30px;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.92rem;
+    font-weight: 500;
+    padding: 11px 20px;
+    border-radius: 2px;
+    border: 1px solid transparent;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+  .btn-primary { background: var(--action); color: var(--on-action); }
+  .btn-primary:hover { background: var(--action-hover); }
+  .btn-ghost { border-color: var(--rule); color: var(--ink); }
+  .btn-ghost:hover { border-color: var(--ink-4); background: var(--sheet); }
+  .hero .note {
+    margin-top: 18px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    line-height: 1.6;
+    color: var(--ink-4);
+    max-width: 40ch;
+  }
+
+  /* ---------- hero sheet figure ---------- */
+  .sheet-figure {
+    border: 1px solid var(--rule);
+    background: var(--canvas);
+    border-radius: 2px;
+    position: relative;
+    overflow: hidden;
+  }
+  .sheet-figure::before,
+  .sheet-figure::after {
+    content: "";
+    position: absolute;
+    width: 14px; height: 14px;
+    border-color: var(--ink);
+    border-style: solid;
+    opacity: 0.7;
+    pointer-events: none;
+  }
+  .sheet-figure::before { top: 8px; left: 8px; border-width: 1px 0 0 1px; }
+  .sheet-figure::after { bottom: 8px; right: 8px; border-width: 0 1px 1px 0; }
+  .map { display: block; width: 100%; height: auto; }
+  .map .grid { stroke: var(--rule-soft); stroke-width: 1; }
+  .map .tick { stroke: var(--rule); stroke-width: 1; }
+  .map .contour { fill: none; stroke: var(--rule); stroke-width: 1; opacity: 0.5; }
+  .map .node rect { fill: var(--sheet); }
+  .map .node.entry rect { stroke: var(--action); stroke-width: 1.5; }
+  .map .node.iface rect { stroke: var(--measure); stroke-width: 1.3; stroke-dasharray: 4 3; }
+  .map .node.class rect { stroke: var(--ink); stroke-width: 1.3; }
+  .map .node.model rect { stroke: var(--rule); stroke-width: 1.3; }
+  .map .node.ext rect { stroke: var(--ink-3); stroke-width: 1.3; stroke-dasharray: 5 4; }
+  .map .node .bar { fill: var(--action); }
+  .map .node text { font-family: var(--font-mono); font-size: 11px; fill: var(--ink-2); }
+  .map .node text.tag { font-size: 9px; fill: var(--ink-4); }
+  .map .edge { fill: none; stroke: var(--ink-3); stroke-width: 1.2; }
+  .map .edge.impl { stroke: var(--measure); stroke-dasharray: 4 3; }
+  .map .edge.ext { stroke: var(--action); stroke-dasharray: 5 4; }
+  .map .edge-label { font-family: var(--font-mono); font-size: 9px; fill: var(--ink-4); }
+  .map .node { opacity: 0; animation: nodeIn 0.5s ease both; animation-delay: calc(var(--i, 0) * 45ms + 120ms); }
+  .map .edge { opacity: 0; animation: edgeIn 0.6s ease both; animation-delay: 0.4s; }
+  @keyframes nodeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  @keyframes edgeIn { to { opacity: 1; } }
+
+  .title-block {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-top: 1px solid var(--rule);
+    background: var(--sheet);
+  }
+  .title-block .cell {
+    padding: 10px 14px;
+    border-left: 1px solid var(--rule);
+  }
+  .title-block .cell:first-child { border-left: 0; }
+  .title-block .k {
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.06em;
+    color: var(--ink-4);
+    display: block;
+  }
+  .title-block .v {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--ink-2);
+    display: block;
+    margin-top: 3px;
+  }
+
+  /* ---------- intro ---------- */
+  .intro {
+    border-top: 1px solid var(--rule);
+    padding: clamp(40px, 5vw, 64px) 0 8px;
+  }
+  .intro h2 {
+    font-size: clamp(1.4rem, 1rem + 1.4vw, 1.9rem);
+    letter-spacing: -0.02em;
+    font-weight: 600;
+    text-wrap: balance;
+  }
+  .intro p {
+    margin-top: 14px;
+    max-width: 52ch;
+    color: var(--ink-2);
+  }
+
+  /* ---------- stages ---------- */
+  .stage { border-top: 1px solid var(--rule); padding: clamp(36px, 4vw, 52px) 0 clamp(28px, 3vw, 40px); }
+  .stage-head { display: grid; grid-template-columns: 64px 1fr; gap: 20px; align-items: baseline; margin-bottom: 8px; }
+  .stage-no {
+    font-family: var(--font-mono);
+    font-size: 0.95rem;
+    color: var(--measure);
+  }
+  .stage-head h2 { font-size: 1.3rem; font-weight: 600; letter-spacing: -0.01em; }
+  .stage-head .hint { font-size: 0.92rem; color: var(--ink-3); margin-top: 4px; max-width: 56ch; }
+
+  .features { margin-left: 84px; }
+  .feature {
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr);
+    gap: 20px;
+    padding: 24px 0;
+    border-top: 1px solid var(--rule-soft);
+  }
+  .feature:first-child { border-top: 0; }
+  .glyph { color: var(--ink-3); }
+  .glyph svg { display: block; width: 40px; height: 40px; }
+  .glyph .accent { stroke: var(--action); }
+  .glyph .measure { stroke: var(--measure); }
+  .feature h3 { font-size: 1.08rem; font-weight: 600; letter-spacing: -0.01em; }
+  .feature .purpose { margin-top: 6px; color: var(--ink-2); max-width: 62ch; }
+  .uses { list-style: none; margin-top: 12px; display: grid; gap: 6px; }
+  .uses li {
+    position: relative;
+    padding-left: 16px;
+    font-size: 0.92rem;
+    color: var(--ink-2);
+  }
+  .uses li::before {
+    content: "";
+    position: absolute;
+    left: 0; top: 0.62em;
+    width: 6px; height: 6px;
+    border: 1px solid var(--measure);
+  }
+
+  /* ---------- closing cta ---------- */
+  .closing {
+    border-top: 1px solid var(--rule);
+    padding: clamp(48px, 6vw, 80px) 0 clamp(36px, 4vw, 56px);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 28px;
+    align-items: end;
+  }
+  .closing h2 {
+    font-size: clamp(1.5rem, 1rem + 1.6vw, 2.1rem);
+    letter-spacing: -0.02em;
+    font-weight: 600;
+    max-width: 24ch;
+    text-wrap: balance;
+  }
+  .closing p { margin-top: 12px; color: var(--ink-2); max-width: 46ch; }
+
+  footer {
+    border-top: 1px solid var(--rule);
+    padding: 22px 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px 24px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--ink-4);
+  }
+  footer a { color: var(--ink-3); }
+  footer a:hover { color: var(--ink); }
+
+  @media (max-width: 900px) {
+    .hero { grid-template-columns: 1fr; }
+    .hero-copy { max-width: none; }
+    .sheet-figure { order: -1; }
+    .features { margin-left: 0; }
+    .stage-head { grid-template-columns: 44px 1fr; }
+    .closing { grid-template-columns: 1fr; align-items: start; }
+  }
+  @media (max-width: 560px) {
+    .topnav { gap: 14px; }
+    .topnav a:not(.enter) { display: none; }
+    .feature { grid-template-columns: 34px minmax(0, 1fr); gap: 14px; }
+    .glyph svg { width: 30px; height: 30px; }
+    .title-block { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .title-block .cell:nth-child(3) { border-left: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .map .node, .map .edge { animation: none; opacity: 1; }
+  }
+</style>
+</head>
+<body>
+<div class="sheet">
+
+  <div class="topbar">
+    <a class="wordmark" href="./" aria-label="ArchMind 工作台">
+      <span class="mark" aria-hidden="true"></span>
+      <span class="name">ArchMind</span>
+      <span class="tag">代码知识测绘</span>
+    </a>
+    <nav class="topnav">
+      <a href="#features">功能</a>
+      <a class="enter" href="./">进入工作台</a>
+    </nav>
+  </div>
+
+  <section class="hero">
+    <div class="hero-copy">
+      <h1>把代码库铺成一张可以提问的地图</h1>
+      <p class="lead">ArchMind 读取 Java 项目的源码，抽出业务领域、能力与调用关系。你从任意一个类出发，沿着图向 AI 追问；也可以把这份理解通过 MCP 交给别的 AI。</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="./">进入工作台</a>
+        <a class="btn btn-ghost" href="https://github.com/cherish-cxx/ArchMind-react">在 GitHub 上查看源码</a>
+      </div>
+      <p class="note">上传 ZIP 后，分析在本机后端完成；无需把源码传到外部服务。</p>
+    </div>
+
+    <figure class="sheet-figure" aria-labelledby="map-title">
+      <svg class="map" viewBox="0 0 660 460" role="img" aria-labelledby="map-title map-desc">
+        <title id="map-title">订单域的代码知识地图示意</title>
+        <desc id="map-desc">入口、服务、仓储与外部服务之间的调用、实现与依赖关系。</desc>
+        <defs>
+          <pattern id="g" width="28" height="28" patternUnits="userSpaceOnUse">
+            <path class="grid" d="M28 0H0V28" fill="none" />
+          </pattern>
+        </defs>
+        <rect width="660" height="460" fill="url(#g)" opacity="0.6" />
+
+        <g aria-hidden="true">
+          <path class="contour" d="M-10 372 C 90 330, 190 412, 300 360 S 520 388, 676 336" />
+          <path class="contour" d="M-10 410 C 100 376, 210 446, 330 402 S 540 420, 676 380" />
+          <path class="contour" d="M-10 300 C 120 262, 230 330, 350 292 S 560 318, 676 276" />
+        </g>
+
+        <g aria-hidden="true" class="ticks">
+          <line class="tick" x1="0" y1="58" x2="6" y2="58" /><line class="tick" x1="0" y1="138" x2="6" y2="138" />
+          <line class="tick" x1="0" y1="218" x2="6" y2="218" /><line class="tick" x1="0" y1="298" x2="6" y2="298" />
+          <line class="tick" x1="120" y1="460" x2="120" y2="454" /><line class="tick" x1="240" y1="460" x2="240" y2="454" />
+          <line class="tick" x1="360" y1="460" x2="360" y2="454" /><line class="tick" x1="480" y1="460" x2="480" y2="454" />
+          <line class="tick" x1="600" y1="460" x2="600" y2="454" />
+        </g>
+
+        <!-- edges -->
+        <g aria-hidden="true">
+          <path class="edge" d="M184 79 C 210 79, 222 94, 248 94" />
+          <text class="edge-label" x="196" y="72">调用</text>
+          <path class="edge" d="M174 158 C 200 158, 222 170, 248 170" />
+          <text class="edge-label" x="190" y="151">调用</text>
+          <path class="edge" d="M174 234 C 200 234, 222 242, 248 242" />
+          <text class="edge-label" x="188" y="227">调用</text>
+          <path class="edge impl" d="M318 114 C 372 114, 400 60, 452 60" />
+          <text class="edge-label" x="356" y="96">实现</text>
+          <path class="edge" d="M378 114 C 410 114, 420 116, 452 116" />
+          <text class="edge-label" x="400" y="108">依赖</text>
+          <path class="edge" d="M527 80 L527 96" />
+          <path class="edge" d="M527 136 L527 152" />
+          <text class="edge-label" x="534" y="150">映射</text>
+          <path class="edge ext" d="M602 80 C 646 130, 646 260, 602 300" />
+          <text class="edge-label" x="612" y="196">外部</text>
+          <path class="edge" d="M310 262 C 320 290, 330 300, 338 320" />
+          <text class="edge-label" x="300" y="300">支付</text>
+        </g>
+
+        <!-- nodes -->
+        <g class="node entry" style="--i:0"><rect x="34" y="58" width="150" height="42" rx="2" /><rect class="bar" x="34" y="58" width="4" height="42" /><text x="46" y="84">OrderController</text></g>
+        <g class="node entry" style="--i:1"><rect x="34" y="138" width="140" height="40" rx="2" /><rect class="bar" x="34" y="138" width="4" height="40" /><text x="46" y="163">ItemController</text></g>
+        <g class="node entry" style="--i:2"><rect x="34" y="214" width="140" height="40" rx="2" /><rect class="bar" x="34" y="214" width="4" height="40" /><text x="46" y="239">CartController</text></g>
+
+        <g class="node iface" style="--i:3"><rect x="248" y="74" width="140" height="40" rx="2" /><text x="260" y="99">OrderService</text><text class="tag" x="260" y="110" opacity="0">接口</text></g>
+        <g class="node iface" style="--i:4"><rect x="248" y="150" width="124" height="40" rx="2" /><text x="260" y="175">ItemService</text></g>
+        <g class="node iface" style="--i:5"><rect x="248" y="222" width="124" height="40" rx="2" /><text x="260" y="247">CartService</text></g>
+
+        <g class="node class" style="--i:6"><rect x="452" y="40" width="150" height="40" rx="2" /><text x="464" y="65">OrderServiceImpl</text></g>
+        <g class="node iface" style="--i:7"><rect x="452" y="96" width="150" height="40" rx="2" /><text x="464" y="121">OrderRepository</text></g>
+        <g class="node class" style="--i:8"><rect x="452" y="152" width="150" height="40" rx="2" /><text x="464" y="177">OrderMapper</text></g>
+
+        <g class="node ext" style="--i:9"><rect x="452" y="300" width="150" height="44" rx="2" /><text x="464" y="327">CouponService</text></g>
+        <g class="node class" style="--i:10"><rect x="268" y="320" width="140" height="42" rx="2" /><text x="280" y="346">PaymentService</text></g>
+        <g class="node model" style="--i:11"><rect x="120" y="320" width="130" height="40" rx="2" /><text x="132" y="345">OrderDTO</text></g>
+      </svg>
+
+      <figcaption class="title-block">
+        <div class="cell"><span class="k">图幅</span><span class="v">01 / 01</span></div>
+        <div class="cell"><span class="k">类型</span><span class="v">产品总览</span></div>
+        <div class="cell"><span class="k">比例</span><span class="v">代码 : 地图</span></div>
+        <div class="cell"><span class="k">出口</span><span class="v">AI 对话 · MCP</span></div>
+      </figcaption>
+    </figure>
+  </section>
+
+  <section class="intro" id="features">
+    <h2>从源码到一张可用的地图</h2>
+    <p>分析一次，得到项目概况、业务领域与一张可探索的关系图。下面的每一步都能在同一个工作台里完成，最后还能把这份理解交给别的 AI。</p>
+  </section>
+
+  <section class="stage">
+    <div class="stage-head">
+      <span class="stage-no">01</span>
+      <div>
+        <h2>采集与解析</h2>
+        <p class="hint">先让 ArchMind 读懂源码：上传、扫描、生成概况。</p>
+      </div>
+    </div>
+    <div class="features">
+
+      <article class="feature">
+        <div class="glyph" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.4">
+            <path d="M9 7h15l6 6v20H9z" />
+            <path d="M24 7v6h6" />
+            <path class="accent" d="M20 28V18M20 18l-4 4M20 18l4 4" />
+          </svg>
+        </div>
+        <div class="feature-body">
+          <h3>导入源码</h3>
+          <p class="purpose">把项目作为一个 ZIP 传上来，分析在本机后端完成，源码不外发。</p>
+          <ul class="uses">
+            <li>新建项目时可以直接带 ZIP，并勾选「立即分析」；也可以先建空项目，之后在详情页补传。</li>
+            <li>单个 ZIP 上限 500MB；上传与创建是一个请求，失败整体回滚，重试复用同一个幂等键。</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="feature">
+        <div class="glyph" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.4">
+            <rect x="8" y="7" width="24" height="26" rx="1.5" />
+            <path d="M13 14h14M13 19h14M13 24h8" />
+            <path class="measure" d="M28 24v6M25 27h6" />
+          </svg>
+        </div>
+        <div class="feature-body">
+          <h3>项目概况</h3>
+          <p class="purpose">分析完成后，先给你一页能快速读完的项目摘要，而不是一堆文件。</p>
+          <ul class="uses">
+            <li>打开项目即见摘要、技术栈与架构分层；分层图配一张层间调用矩阵。</li>
+            <li>概况、领域与代码图都由最近一次分析生成；重新分析会覆盖旧结果。</li>
+          </ul>
+        </div>
+      </article>
+
+    </div>
+  </section>
+
+  <section class="stage">
+    <div class="stage-head">
+      <span class="stage-no">02</span>
+      <div>
+        <h2>建图</h2>
+        <p class="hint">把结构摊开：业务领域、能力，以及类与类之间的关系。</p>
+      </div>
+    </div>
+    <div class="features">
+
+      <article class="feature">
+        <div class="glyph" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.4">
+            <rect x="7" y="8" width="26" height="24" rx="1.5" />
+            <rect x="12" y="13" width="10" height="8" rx="1" />
+            <rect x="12" y="24" width="6" height="4" rx="1" />
+            <path class="measure" d="M22 17h6M18 26h10" />
+          </svg>
+        </div>
+        <div class="feature-body">
+          <h3>领域地图</h3>
+          <p class="purpose">从业务领域下钻到能力，再看每条能力背后的链路。</p>
+          <ul class="uses">
+            <li>领域 → 能力 → 链路三级浏览；也可以切到分层视图，看入口、业务、基础设施之间怎么连。</li>
+            <li>点任意一个能力，能就地提问「它怎么实现的」，回答会带着你回到对应层。</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="feature">
+        <div class="glyph" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.4">
+            <circle cx="12" cy="13" r="4" /><circle cx="28" cy="13" r="4" /><circle cx="20" cy="28" r="4" />
+            <path d="M16 13h8M15 16l4 9M25 16l-4 9" />
+          </svg>
+        </div>
+        <div class="feature-body">
+          <h3>记忆地图</h3>
+          <p class="purpose">以类为节点、关系为边的一张可探索的图，问答围绕图上的锚点展开。</p>
+          <ul class="uses">
+            <li>先选一个核心类作为起点，再逐层展开调用、继承、实现、依赖。</li>
+            <li>关系可以按类型过滤；支持缩放、适配视图与全屏，双击节点打开源码。</li>
+          </ul>
+        </div>
+      </article>
+
+    </div>
+  </section>
+
+  <section class="stage">
+    <div class="stage-head">
+      <span class="stage-no">03</span>
+      <div>
+        <h2>使用与输出</h2>
+        <p class="hint">在图上追问、看源码，最后把结果交给别的 AI。</p>
+      </div>
+    </div>
+    <div class="features">
+
+      <article class="feature">
+        <div class="glyph" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.4">
+            <path d="M7 10h26v16H19l-7 6v-6H7z" />
+            <circle class="accent" cx="14" cy="18" r="1.6" />
+            <circle cx="20" cy="18" r="1.6" /><circle cx="26" cy="18" r="1.6" />
+          </svg>
+        </div>
+        <div class="feature-body">
+          <h3>AI 协作</h3>
+          <p class="purpose">不是一问一答的聊天框：每一轮都能看到它查了什么，并把结论落回图上。</p>
+          <ul class="uses">
+            <li>提问后，调查过程按步骤流实时出现；可展开看每一步用了什么工具。</li>
+            <li>回答里的引用可以点，点了会在图上定位到对应的类或方法；支持退回上一视角与重试。</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="feature">
+        <div class="glyph" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.4">
+            <rect x="7" y="8" width="26" height="24" rx="1.5" />
+            <path class="measure" d="M16 15l-4 5 4 5M24 15l4 5-4 5M21 14l-2 12" />
+          </svg>
+        </div>
+        <div class="feature-body">
+          <h3>源码抽屉</h3>
+          <p class="purpose">从图上直接看到实现，并把提问精确到某个方法。</p>
+          <ul class="uses">
+            <li>双击节点打开代码抽屉；抽屉里可以把某一行方法锁成提问对象。</li>
+            <li>锁定的方法与画布焦点是两个锚点，互不覆盖：你看的是类，问的是方法。</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="feature">
+        <div class="glyph" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.4">
+            <circle cx="11" cy="20" r="4" /><circle cx="29" cy="20" r="4" />
+            <path d="M15 20h10" />
+            <path class="accent" d="M20 15v10M17 17l3-2 3 2M17 23l3 2 3-2" />
+          </svg>
+        </div>
+        <div class="feature-body">
+          <h3>MCP 接入</h3>
+          <p class="purpose">把这张图作为知识库，接到别的 AI 客户端里，让它们也能读懂你的项目。</p>
+          <ul class="uses">
+            <li>创建个人访问令牌（PAT），复制一段 <code>.mcp.json</code> 配置到客户端即可接入。</li>
+            <li>可导出 <code>AGENTS.md</code> / <code>CLAUDE.md</code>；下游 AI 拿到的是只读的项目知识。</li>
+          </ul>
+        </div>
+      </article>
+
+    </div>
+  </section>
+
+  <section class="closing">
+    <div>
+      <h2>先从你正在维护的那个项目开始</h2>
+      <p>上传一个 ZIP，等一次分析，就能在图上从任意一个类出发。想先看看界面，直接进工作台即可。</p>
+    </div>
+    <a class="btn btn-primary" href="./">进入工作台</a>
+  </section>
+
+  <footer>
+    <span>ArchMind · 本地分析 · 产品总览</span>
+    <span><a href="https://github.com/cherish-cxx/ArchMind-react">github.com/cherish-cxx/ArchMind-react</a></span>
+  </footer>
+
+</div>
+</body>
+</html>
