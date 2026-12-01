@@ -3318,8 +3318,12 @@ html.theme-switching *::after {
 }
 .rail-select:hover { border-color: var(--rule); background: var(--sheet); }
 
-.rail-stations { display: flex; align-items: center; flex: 1; min-width: 0; }
-.rail-station { display: flex; align-items: center; flex-shrink: 0; }
+.rail-stations { display: flex; align-items: center; flex: 1; min-width: 0; overflow: hidden; }
+.rail-station { display: flex; align-items: center; flex-shrink: 1; min-width: 0; }
+.rail-station-body,
+.rail-station-btn { min-width: 0; }
+.rail-label,
+.rail-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rail-station:first-child .rail-seg { display: none; }
 .rail-seg { width: 26px; height: 1px; margin: 0 9px; background: var(--rule); }
 .rail-station.is-blocked .rail-seg { background: var(--rule-soft); }
