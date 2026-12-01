@@ -11,3 +11,7 @@ export const capability = (projectId, uid) =>
 // 系统架构分层：按类角色聚合成六层与跨层调用边
 export const architectureLayers = (projectId) =>
   request(`/api/project/${projectId}/architecture-layers`)
+
+// 类 → 领域/能力映射：一次拉全量，前端按 classUid 建索引反查
+export const capabilityMembers = (projectId) =>
+  request(`/api/project/${projectId}/capability-members`)
