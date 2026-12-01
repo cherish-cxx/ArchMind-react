@@ -63,3 +63,29 @@ test('提问文案包含领域/能力名称', () => {
   assert.match(domainQuestion({ name: '订单' }), /订单/)
   assert.match(capabilityQuestion({ uid: 'POST /orders', name: 'POST /orders' }), /POST \/orders/)
 })
+
+test('旧 rev 命令单独出现时被丢弃，不置 clear', () => {
+  const index = buildCapabilityIndex(links)
+  const plan = planDomainCommands([
+    { op: 'FOCUS_NODE', rev: 1, target: { uid: 'o.C' } }
+  ], index, areas, 5)
+  assert.equal(plan.clear, false)
+  assert.equal(plan.targets.length, 0)
+})
+
+test('同 depth 按 capabilityUid 字典序选最小', () => {
+  const tied = [
+    { classUid: 'o.T', areaUid: 'x', areaName: 'x', capabilityUid: 'POST /z', capabilityName: 'POST /z', depth: 1 },
+    { classUid: 'o.T', areaUid: 'y', areaName: 'y', capabilityUid: 'POST /a', capabilityName: 'POST /a', depth: 1 }
+  ]
+  const index = buildCapabilityIndex(tied)
+  assert.equal(index.get('o.T').capabilityUid, 'POST /a')
+})
+
+test('领域存在但能力缺失返回 null', () => {
+  const gone = [
+    { classUid: 'o.G', areaUid: 'order', areaName: '订单', capabilityUid: 'POST /gone', capabilityName: 'POST /gone', depth: 0 }
+  ]
+  const index = buildCapabilityIndex(gone)
+  assert.equal(resolveClassTarget(index, areas, 'o.G'), null)
+})
