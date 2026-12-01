@@ -426,6 +426,10 @@
 .dmap-node.is-entry .dmap-node-name { color: var(--measure); }
 .dmap-node.is-exit { border-style: dashed; border-color: var(--measure-border); background: var(--paper); }
 .dmap-node.is-exit:hover { background: var(--sheet); border-color: var(--measure); }
+.dmap-node.is-focus {
+  border-color: var(--measure);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--measure) 25%, transparent);
+}
 .dmap-chain-note {
   display: flex;
   flex-wrap: wrap;

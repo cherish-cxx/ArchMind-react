@@ -42,7 +42,7 @@ function curve(a, b, dashed) {
  * 三级：能力链路。列按调用深度排，边只画后端返回的真实类间调用；
  * 跨领域出口只从属于当前能力的来源类连出（虚线）。
  */
-export default function ChainGraph({ members = [], edges = [], areaCalls = [], onOpenCode, onOpenArea }) {
+export default function ChainGraph({ members = [], edges = [], areaCalls = [], focusUid = null, onOpenCode, onOpenArea }) {
   const scrollRef = useRef(null)
   const [overflow, setOverflow] = useState(false)
 
@@ -173,7 +173,8 @@ export default function ChainGraph({ members = [], edges = [], areaCalls = [], o
               <button
                 key={node.uid}
                 type="button"
-                className={`dmap-node${normalizeRole(node.role) === 'entry' ? ' is-entry' : ''}`}
+                className={`dmap-node${normalizeRole(node.role) === 'entry' ? ' is-entry' : ''}${node.uid === focusUid ? ' is-focus' : ''}`}
+                aria-current={node.uid === focusUid ? 'true' : undefined}
                 style={{ left: node.x, top: node.y, width: NODE_W, height: NODE_H }}
                 onClick={() => onOpenCode?.(node.uid, node.name || simpleName(node.uid))}
                 title={`打开 ${node.uid} 的源码`}
